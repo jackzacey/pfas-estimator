@@ -141,6 +141,7 @@
       heroTitle: "Check for PFAS in your water system",
       featuresSummary: "Features & resource listings",
       justinCredit: "Justin Ting supported marketing and outreach for PFAS Estimator.",
+      albertCredit: "Albert Ting, a software engineering manager and Justin Ting’s father, contributed to software quality control.",
       featureCommunityScience: "PFAS Estimator is listed in Community Science Exchange’s Hub resource library under “Tools and Resources.” Open the entry to read about the tool and how community feedback shaped its development.",
       featureTribal: "PFAS Estimator is included in Tribal Climate Health’s Resources Clearinghouse. Look for the “PFAS Estimator” entry, or use the PFAS topic filter.",
       featureEwg: "EWG+HS profiles Jack Zhang’s work building PFAS Estimator. Find Jack’s profile in the student features on the EWG+HS page.",
@@ -213,6 +214,7 @@
       heroTitle: "查查您的供水系统是否检出PFAS",
       featuresSummary: "专题介绍与资源收录",
       justinCredit: "Justin Ting 为 PFAS Estimator 的宣传推广和外联工作提供了支持。",
+      albertCredit: "软件工程经理 Albert Ting（Justin Ting 的父亲）参与了软件质量检查。",
       featureCommunityScience: "PFAS Estimator 已收录于 Community Science Exchange 的 Hub 资源库，类别为“Tools and Resources”。打开条目可了解本工具，以及社区反馈如何帮助改进其设计。",
       featureTribal: "PFAS Estimator 已收录于 Tribal Climate Health 的 Resources Clearinghouse。请查找“PFAS Estimator”条目，或使用 PFAS 主题筛选。",
       featureEwg: "EWG+HS 介绍了 Jack Zhang 开发 PFAS Estimator 的工作。请在 EWG+HS 页面的学生介绍中查找 Jack 的个人介绍。",
@@ -441,10 +443,15 @@
     return Number.isFinite(numeric) ? `${(numeric * 100).toFixed(1)}%` : text("notAvailable");
   }
 
-  function formatAverage(value, isHazardIndex = false) {
-    if (value === null || value === undefined || value === "") return text("notAvailable");
+  function parseFiniteNumber(value) {
+    if (typeof value !== "number" && (typeof value !== "string" || value.trim() === "")) return null;
     const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return text("notAvailable");
+    return Number.isFinite(numeric) ? numeric : null;
+  }
+
+  function formatAverage(value, isHazardIndex = false) {
+    const numeric = parseFiniteNumber(value);
+    if (numeric === null) return text("notAvailable");
     if (isHazardIndex) {
       // EPA publishes small nonzero indices too. A fixed three-decimal
       // display can change 0.0008 into 0.001 or erase 0.0004 entirely.
@@ -552,11 +559,10 @@
   }
 
   function outcomeStatus(system, outcome) {
-    const full = Number(system[`${outcome.key}_system_full_set`]) === 1;
-    const above = Number(system[`${outcome.key}_system_above_mcl_comparison`]) === 1;
-    const maximum = system[`${outcome.key}_max_location_average`];
-    const numeric = Number(maximum);
-    const belowReporting = full && Number.isFinite(numeric) && numeric === 0;
+    const maximum = parseFiniteNumber(system[`${outcome.key}_max_location_average`]);
+    const full = maximum !== null && parseFiniteNumber(system[`${outcome.key}_system_full_set`]) === 1;
+    const above = full && parseFiniteNumber(system[`${outcome.key}_system_above_mcl_comparison`]) === 1;
+    const belowReporting = full && maximum === 0;
     if (!full) return { label: text("noCompleteAverage"), className: "incomplete", maximum, full, above, belowReporting: false };
     if (above) return { label: text("meets"), className: "above", maximum, full, above, belowReporting: false };
     if (belowReporting) return { label: text("belowReportingLevel"), className: "below", maximum, full, above, belowReporting: true };
@@ -564,9 +570,8 @@
   }
 
   function numericAverage(outcome, status) {
-    const numeric = Number(status.maximum);
-    if (!Number.isFinite(numeric)) return null;
-    return outcome.key === "hi" ? numeric : numeric * 1000;
+    if (!status.full) return null;
+    return outcome.key === "hi" ? status.maximum : status.maximum * 1000;
   }
 
   function renderCompoundReferences(guidance) {
@@ -1155,13 +1160,14 @@
   }
 
   function renderSelectedSystem(id) {
-    renderSelectedSystemImpl(id);
+    const pending = renderSelectedSystemImpl(id);
     localizeHomeDocument();
+    return pending;
   }
 
   function renderSelectedSystemImpl(id) {
     waterGeneration++;
-    if (waterMode !== "pfas") { renderAdditionalWater({id}); return; }
+    if (waterMode !== "pfas") return renderAdditionalWater({id});
     if ($("chatPanel")) $("chatPanel").hidden = false;
     if (!release) return;
     lastLookupZip = null;
@@ -1268,7 +1274,7 @@
     $("result").className = "result additional-records found-below";
     $("resultBody").innerHTML = "";
     $("resultContext").textContent = "";
-    if (query.zip && !/^\d{5}$/.test(query.zip)) {
+    if (Object.hasOwn(query, "zip") && !/^\d{5}$/.test(query.zip)) {
       lastLookupZip = null; lastSystemId = null;
       $("resultTitle").textContent = text("invalidZipTitle");
       $("resultContext").textContent = text("invalidZipContext");
@@ -1278,7 +1284,7 @@
     }
     lastLookupZip = query.zip || null;
     lastSystemId = query.id || null;
-    if (query.id) $("zipInput").value = "";
+    if (query.id && searchMode === "id") $("zipInput").value = query.id;
     const params = new URLSearchParams({view: mode, ...(query.zip ? {zip: query.zip} : {system: query.id})});
     replaceLookupUrl(`${window.location.pathname}?${params}#result`);
     $("resultTitle").textContent = zh ? "正在载入监测记录…" : "Loading monitoring records…";

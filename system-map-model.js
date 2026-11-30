@@ -25,7 +25,7 @@
     const hasAverage = Number(system[key + '_system_full_set']) === 1 && typeof raw === 'number' && Number.isFinite(raw) && raw >= 0;
     const all = system._comparisonCoverage?.outcomes?.[key]?.unavailable === 0;
     const ppt = hasAverage ? raw * 1000 : null;
-    const valueLabel = !hasAverage ? 'Not enough samples for a yearly average'
+    const valueLabel = !hasAverage ? 'No average from a complete monitoring set'
       : ppt === 0 ? `Below ${config.reportingLimit} parts per trillion (reporting limit)`
       : `${ppt.toLocaleString('en-US', {maximumFractionDigits:2})} parts per trillion`;
     if (!all || !hasAverage) return {key:'incomplete',color:COLORS.incomplete,label:'Incomplete comparison data',valueLabel,ppt,all:false};

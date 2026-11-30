@@ -433,7 +433,8 @@ def main() -> None:
                     sums[f"coverage_population_{source}"], coverage_total
                 )
 
-        usable_fraction = 1 - float(row.get("missing_population_coverage_fraction_preferred") or 0)
+        missing_fraction = row["missing_population_coverage_fraction_preferred"]
+        usable_fraction = 0.0 if missing_fraction is None else 1.0 - float(missing_fraction)
         latest_fraction = float(row.get("latest_population_coverage_fraction_preferred") or 0)
         has_primary_metrics = all(
             row.get(field) not in (None, "")

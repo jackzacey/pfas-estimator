@@ -43,8 +43,11 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n')
 
 def rounded(value, digits):
+    """Round a finite Decimal to significant digits, preserving missing values."""
     if value is None:
         return None
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise ValueError("Expected a finite Decimal or None")
     if value == 0:
         return 0.0
     quantum = Decimal(1).scaleb(value.adjusted() - digits + 1)

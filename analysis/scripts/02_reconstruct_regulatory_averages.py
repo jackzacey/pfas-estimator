@@ -21,6 +21,7 @@ import csv
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -31,18 +32,18 @@ HI_PFAS = ("PFHxS", "PFNA", "HFPO-DA", "PFBS")
 TARGET_PFAS = set(INDIVIDUAL_PFAS) | set(HI_PFAS)
 
 AVERAGE_CUTOFFS = {
-    "PFOA": 0.00405,
-    "PFOS": 0.00405,
-    "PFHxS": 0.015,
-    "PFNA": 0.015,
-    "HFPO-DA": 0.015,
+    "PFOA": Decimal("0.00405"),
+    "PFOS": Decimal("0.00405"),
+    "PFHxS": Decimal("0.015"),
+    "PFNA": Decimal("0.015"),
+    "HFPO-DA": Decimal("0.015"),
 }
 
 HI_HBWC = {
-    "PFHxS": 0.010,
-    "PFNA": 0.010,
-    "HFPO-DA": 0.010,
-    "PFBS": 2.0,
+    "PFHxS": Decimal("0.010"),
+    "PFNA": Decimal("0.010"),
+    "HFPO-DA": Decimal("0.010"),
+    "PFBS": Decimal("2.0"),
 }
 
 EPA_JAN_2026 = {
@@ -58,7 +59,7 @@ EPA_JAN_2026 = {
 
 @dataclass
 class EventValue:
-    values: set[float] = field(default_factory=set)
+    values: set[Decimal] = field(default_factory=set)
     signs: set[str] = field(default_factory=set)
     dates: set[str] = field(default_factory=set)
     sample_ids: set[str] = field(default_factory=set)
@@ -68,7 +69,7 @@ class EventValue:
         return len(self.values) > 1
 
     @property
-    def value(self) -> float:
+    def value(self) -> Decimal:
         if self.conflict or not self.values:
             raise ValueError("Event does not have one unambiguous value")
         return next(iter(self.values))
@@ -89,13 +90,13 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def result_value(sign: str, raw_value: str) -> float:
+def result_value(sign: str, raw_value: str) -> Decimal:
     sign = sign.strip()
     raw_value = raw_value.strip()
     if sign == "<":
-        return 0.0
+        return Decimal(0)
     if sign == "=" and raw_value:
-        return float(raw_value)
+        return Decimal(raw_value)
     raise ValueError(f"Unsupported analytical result: sign={sign!r}, value={raw_value!r}")
 
 
@@ -242,7 +243,7 @@ def main() -> None:
 
         individual_full: dict[str, bool] = {}
         individual_above: dict[str, bool] = {}
-        individual_average: dict[str, float | None] = {}
+        individual_average: dict[str, Decimal | None] = {}
         for contaminant in INDIVIDUAL_PFAS:
             events = observations[location][contaminant]
             full = all(code in events and not events[code].conflict for code in expected)
@@ -259,7 +260,7 @@ def main() -> None:
             row[f"{contaminant}_above_mcl_comparison"] = int(above)
 
         hi_full_by_component: dict[str, bool] = {}
-        hi_average_by_component: dict[str, float | None] = {}
+        hi_average_by_component: dict[str, Decimal | None] = {}
         hi_detected_by_component: dict[str, bool] = {}
         for contaminant in HI_PFAS:
             events = observations[location][contaminant]
@@ -280,12 +281,12 @@ def main() -> None:
         detected_component_count = sum(hi_detected_by_component.values()) if hi_full else 0
         hi = (
             sum(
-                float(hi_average_by_component[contaminant]) / HI_HBWC[contaminant]
+                hi_average_by_component[contaminant] / HI_HBWC[contaminant]
                 for contaminant in HI_PFAS
             )
             if hi_full else None
         )
-        hi_above = bool(hi_full and hi is not None and hi >= 1.5 and detected_component_count >= 2)
+        hi_above = bool(hi_full and hi is not None and hi >= Decimal("1.5") and detected_component_count >= 2)
         any_full = any(individual_full.values()) or hi_full
         any_above = any(individual_above.values()) or hi_above
 

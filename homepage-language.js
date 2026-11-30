@@ -10,7 +10,7 @@
     navLookup:'Buscar proveedor',navMap:'Mapa',navStates:'Explorar por estado',navMethods:'Métodos y limitaciones',
     releaseBadge:'Resultados de agua potable',currentLanguageLabel:'Idioma actual:',
     heroTitle:'Encuentre PFAS y otras sustancias químicas en su agua',heroSubtitle:'Busque por código postal o proveedor para consultar resultados históricos de agua potable.',
-    featuresSummary:'Menciones y recursos',justinCredit:'Justin Ting apoyó la difusión y promoción de PFAS Estimator.',
+    featuresSummary:'Menciones y recursos',justinCredit:'Justin Ting apoyó la difusión y promoción de PFAS Estimator.',albertCredit:'Albert Ting, gerente de ingeniería de software y padre de Justin Ting, contribuyó al control de calidad del software.',
     featureTribal:'Tribal Climate Health incluye PFAS Estimator en su directorio de recursos. Busque la entrada «PFAS Estimator».',
     featureEwg:'El perfil de Jack Zhang en EWG+HS presenta su trabajo en PFAS Estimator.',
     featureNewsletter:'PFAS Project Lab presentó la herramienta en su boletín de octubre de 2026. Busque «PFAS Estimator Tool».',

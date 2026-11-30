@@ -29,7 +29,7 @@
     const c = model.chemical(s, key);
     const period = periods.get(s.pwsid);
     const dateText = period ? `${period.monitoring_start} to ${period.monitoring_end}` : 'Sampling dates not reported';
-    $('systemMapDetails').innerHTML = `<div><span class="national-section-label">Selected water system · ${escape(s.sdwis_state_code)}</span><h3 tabindex="-1" id="selectedSystemHeading">${escape(s.ucmr_pws_name)}</h3><p>${escape(community(s) || 'Community not reported')} · System ID ${escape(s.pwsid)}</p><p class="system-map-finding">${escape(m.label)}${s._comparisonCoverage?.all ? '' : '. Some location or chemical comparisons are incomplete.'}</p></div><div class="system-map-detail-result"><span>${escape(model.CHEMICALS[key].name)}</span><strong>${escape(c.valueLabel)}</strong><p>Highest yearly average among locations with complete samples.${c.all ? '' : ' Other locations may lack complete comparisons.'}</p><p>Historical sampling: ${escape(dateText)}</p><a class="system-map-result-link" href="${model.resultUrl(s.pwsid)}">View this system’s results →</a><small>${escape(locationDescription(s))}. This does not confirm your home’s provider.</small></div>`;
+    $('systemMapDetails').innerHTML = `<div><span class="national-section-label">Selected water system · ${escape(s.sdwis_state_code)}</span><h3 tabindex="-1" id="selectedSystemHeading">${escape(s.ucmr_pws_name)}</h3><p>${escape(community(s) || 'Community not reported')} · System ID ${escape(s.pwsid)}</p><p class="system-map-finding">${escape(m.label)}${s._comparisonCoverage?.all ? '' : '. Some location or chemical comparisons are incomplete.'}</p></div><div class="system-map-detail-result"><span>${escape(model.CHEMICALS[key].name)}</span><strong>${escape(c.valueLabel)}</strong><p>Highest location average from a complete monitoring set.${c.all ? '' : ' Other locations may lack complete comparisons.'}</p><p>Historical sampling: ${escape(dateText)}</p><a class="system-map-result-link" href="${model.resultUrl(s.pwsid)}">View this system’s results →</a><small>${escape(locationDescription(s))}. This does not confirm your home’s provider.</small></div>`;
     $('systemMapDetails').classList.add('has-selection');
     if (focus) $('selectedSystemHeading').focus({preventScroll:true});
     history.replaceState({}, '', `${location.pathname}?system=${encodeURIComponent(s.pwsid)}`);
@@ -60,7 +60,7 @@
       : model.concentrationColors.map((c,i) => swatch(c, ['Detected: below 4','4 to below 10','10 to below 20','20 or more'][i])).join('') + swatch(model.COLORS.nondetect,'Below reporting limit') + swatch(model.COLORS.incomplete,'Incomplete comparison data');
     $('systemMapMetricNote').textContent = summary
       ? 'Historical study comparisons, not current compliance or safety. Blue requires complete comparison data; it does not mean no PFAS were detected. Numbered circles count systems; select one to zoom in.'
-      : `Colors show ${model.CHEMICALS[$('systemMapChemical').value].short} in parts per trillion (ppt), using the highest yearly average among sampling locations. Gray marks incomplete comparisons, even when an available average is shown. White means below the reporting limit, not zero. Numbered circles count systems.`;
+      : `Colors show ${model.CHEMICALS[$('systemMapChemical').value].short} in parts per trillion (ppt), using the highest location average from a complete monitoring set. Gray marks incomplete comparisons, even when an available average is shown. White means below the reporting limit, not zero. Numbered circles count systems.`;
   }
   function renderMarkers(fit = false, afterRender = null) {
     if (!map) return;
@@ -134,7 +134,9 @@
       const direct = byId.get(new URLSearchParams(location.search).get('system'));
       resetView();
       renderMarkers(false,direct ? () => selectSystem(direct,false) : null);
-      new ResizeObserver(() => map.invalidateSize()).observe($('systemMap'));
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(() => map.invalidateSize()).observe($('systemMap'));
+      }
     } catch (error) {
       console.error(error);
       $('systemMapStatus').textContent = 'The system map could not load. Please try the state overview or ZIP lookup.';

@@ -88,11 +88,14 @@ def modified_poisson_clustered(
                 break
             step *= 0.5
             candidate = beta + step
-        if np.max(np.abs(candidate - beta)) < tolerance:
-            beta = candidate
+        else:
+            break
+
+        small_step = np.max(np.abs(candidate - beta)) < tolerance
+        beta = candidate
+        if small_step and np.max(np.abs(x.T @ (y - candidate_mu))) < 1e-6:
             converged = True
             break
-        beta = candidate
 
     eta = np.clip(x @ beta, -20, 20)
     mu = np.exp(eta)

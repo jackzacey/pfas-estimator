@@ -40,6 +40,8 @@ function environment(corrupt=''){
     if(lang==='en')context.expectedValues=values;
     else assert.deepEqual(values,context.expectedValues,'All report values preserved across languages');
   }
+  const leadReport=api.render(data,'en',new Date('2026-11-24T12:00:00Z'),'lcr');
+  assert.match(leadReport,/href="https:\/\/pfasestimator\.org\/\?system=CA4310011&amp;lang=en&amp;view=lcr#result"/);
   assert(calls.every(url=>url.startsWith('/')),'Report sends no results to external services');
   const synthetic={id:'TEST',name:'<script>alert(1)</script>',state:'UT',failed:[false,false,false],snapshot:'2026Q3',
     lithium:{lithium:[['2025-01-01',9,'<']]},lcr:{lead:[['2024-01-01','2024-06-30',0,'','id','sar',2]],copper:[]}};
@@ -56,6 +58,9 @@ function environment(corrupt=''){
   const incomplete=api.pfasSection({pfas:{system,locations}},'en');
   assert.match(incomplete,/No complete average/);assert.match(incomplete,/detection up to 70 ppt/);
   assert.doesNotMatch(incomplete,/detection up to 100 ppt/,'PFBS sample is not a mixture-index concentration');
+  const smallIndex=api.pfasSection({pfas:{system:{pfoa_system_full_set:1,pfoa_max_location_average:'',hi_system_full_set:1,hi_max_location_average:0.0004},locations}},'en');
+  assert.match(smallIndex,/>0\.0004</);
+  assert.doesNotMatch(smallIndex,/Below 4 ppt|NaN|undefined/);
   const bad=environment('website_lookup_compact.json');
   await assert.rejects(bad.api.pfasRecord('CA4310011'),/checksum/);
   const partial=await bad.api.load('CA4310011');

@@ -18,6 +18,7 @@
   let tableRows = [];
   let topologyData = null;
   let resizeTimer = null;
+  let mapRenderVersion = 0;
 
   function setStatus(message, isError = false) {
     if (!status) return;
@@ -87,6 +88,7 @@
           if (nextKey === sortKey) sortDirection *= -1;
           else { sortKey = nextKey; sortDirection = nextKey === "name" ? 1 : -1; }
           draw();
+          tableHost.querySelector(`button[data-sort="${sortKey}"]`)?.focus();
         });
       });
     }
@@ -142,8 +144,10 @@
     const svg = document.getElementById("pfasMapSvg");
     const tooltip = document.getElementById("mapTooltip");
     if (!metricSelect || !container || !svg || !tooltip) return;
+    const version = ++mapRenderVersion;
     const metric = metricSelect.value;
     svg.innerHTML = "";
+    tooltip.hidden = true;
     const values = Object.keys(stateData).map(code => metricValue(code, metric)).filter(value => value !== null && value > 0);
     const maxValue = values.length ? Math.max(...values) : 1;
     const colorScale = colorScaleFor(metric, maxValue);
@@ -151,6 +155,7 @@
 
     try {
       const us = await getTopology();
+      if (version !== mapRenderVersion) return;
       const width = container.clientWidth || 900;
       const height = container.clientHeight || 560;
       const features = topojson.feature(us, us.objects.states);
@@ -201,6 +206,7 @@
       svgSelection.append("path").datum(topojson.mesh(us, us.objects.states, (a, b) => a !== b)).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", .8).attr("pointer-events", "none").attr("d", path);
       setStatus("");
     } catch (error) {
+      if (version !== mapRenderVersion) return;
       setStatus("The map could not load. The state table and ZIP lookup remain available.", true);
       console.error(error);
     }

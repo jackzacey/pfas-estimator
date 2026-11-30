@@ -22,6 +22,14 @@
     if(['lithium','lcr','arsenic','nitrate'].includes(view))params.set('view',view);
     return 'https://pfasestimator.org/?'+params+'#result';
   }
+  function resultView(data, requestedMode) {
+    const available = {
+      pfas: data.pfas, lithium: data.lithium, lcr: data.lcr,
+      arsenic: data.arsenic, nitrate: data.nitrate,
+    };
+    if (Object.hasOwn(available, requestedMode) && available[requestedMode]) return requestedMode;
+    return Object.keys(available).find(mode => available[mode]) || 'pfas';
+  }
   function table(headers,rows){return `<table class="report-table"><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
   async function pfasRecord(id){
     const response=await fetch(BASE+'website_lookup_compact.json');
@@ -52,10 +60,10 @@
     const {system,locations}=data.pfas;
     const dates=locations.flatMap(l=>l.samples.map(s=>s[1])).sort();
     const rows=KEYS.map((key,i)=>{
-      const full=Number(system[key+'_system_full_set'])===1;
       const value=system[key+'_max_location_average'];
-      let display=!full||value===null?x(lang,'No complete average','无完整平均值','Sin promedio completo'):
-        i===5?number(value,3)+(value===0?x(lang,' (calculated)','（计算值）',' (calculado)'):''):
+      const full=system[key+'_system_full_set']===1 && typeof value==='number' && Number.isFinite(value) && value>=0;
+      const display=!full?x(lang,'No complete average','无完整平均值','Sin promedio completo'):
+        i===5?(value>0&&value<0.001? value.toLocaleString('en-US',{useGrouping:false,maximumSignificantDigits:15}):number(value,3))+(value===0?x(lang,' (calculated)','（计算值）',' (calculado)'):''):
         value===0?x(lang,`Below ${LIMITS[i]} ppt`,`低于 ${LIMITS[i]} ppt`,`Menos de ${LIMITS[i]} ppt`):number(value*1000)+' ppt';
       const incomplete=i<5?locations.flatMap(l=>l.samples.filter(s=>s[0]===i&&s[3]==='='&&l.outcomes[i][1]!==1)):[];
       const note=incomplete.length?`<small>${esc(x(lang,'Incomplete-set detection up to','不完整样本组的检出值最高为','Detección en muestras incompletas de hasta'))} ${number(Math.max(...incomplete.map(s=>s[4])))} ppt</small>`:'';
@@ -102,10 +110,10 @@
     let path='';for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))path+=`M${x+border},${y+border}h1v1h-1z `;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="QR" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
   }
-  function render(data,lang='en',now=new Date()){
+  function render(data,lang='en',now=new Date(),requestedMode){
     if(!data.name)throw new Error('No provider records');
     lang=language(lang);
-    const url=providerUrl(data.id,lang,data.pfas?'pfas':data.lithium?'lithium':data.lcr?'lcr':data.arsenic?'arsenic':'nitrate');
+    const url=providerUrl(data.id,lang,resultView(data,requestedMode));
     const metadata=data.metadata;
     const warnings=[metadata?.active&&metadata.active!=='A'?x(lang,'Not listed as active; historical records only.','未列为活跃系统，仅为历史记录。','No figura como activo; solo registros históricos.'):null,
       metadata?.wholesale==='Y'?x(lang,'Wholesale supplier: confirm your household provider.','批发供水机构：请确认家庭供水机构。','Proveedor mayorista: confirme el proveedor de su hogar.'):null,
@@ -124,6 +132,7 @@
   function intro(lang){return `<div class="report-intro"><p class="report-brand">PFAS Estimator</p><h1>${x(lang,'Bring your water results to a clinic visit','就诊时带上供水检测结果','Lleve sus resultados de agua a una consulta')}</h1><p>${x(lang,'Create a printable summary for one public water provider, with available PFAS, lithium, lead and copper results, sampling dates, and a QR code back to the provider.','为一家公共供水机构生成可打印摘要，包含可用的PFAS、锂、铅和铜结果、采样日期，以及返回供水机构结果的二维码。','Cree un resumen imprimible de un proveedor público de agua, con los resultados disponibles de PFAS, litio, plomo y cobre, fechas de muestras y un código QR para volver a los resultados.')}</p><ol><li>${x(lang,'Search by ZIP code or provider name.','按邮政编码或供水机构名称搜索。','Busque por código postal o nombre del proveedor.')}</li><li>${x(lang,'Match the provider to your water bill.','核对水费账单上的供水机构。','Compare el proveedor con su factura de agua.')}</li><li>${x(lang,'Select “Create clinic report” under that provider, then print or save as PDF.','在该供水机构下选择“生成就诊报告”，然后打印或保存为PDF。','Seleccione «Crear informe para consulta» debajo del proveedor; luego imprima o guarde como PDF.')}</li></ol><a class="report-start" href="/?lang=${lang}">${x(lang,'Find your provider →','查找供水机构 →','Buscar su proveedor →')}</a><p class="report-caution">${x(lang,'Private wells are not included. No patient information is needed or collected for this report.','不包括私人水井。此报告无需也不收集患者信息。','No se incluyen pozos privados. Este informe no solicita ni recopila información de pacientes.')}</p></div>`;}
   async function start(){
     const params=new URLSearchParams(location.search),id=(params.get('system')||'').trim().toUpperCase();
+    const requestedMode=params.get('view');
     let lang=typeof SiteLanguages!=='undefined'?SiteLanguages.initialLanguage(location.search):language(params.get('lang')),generation=0,data=null,menu=null;
     const el=id=>document.getElementById(id);
     const updateLabels=()=>{
@@ -131,7 +140,7 @@
       document.documentElement.dir=lang==='ar'?'rtl':'ltr';
       menu?.set(lang);
       el('reportBack').textContent=x(lang,'← Back to lookup','← 返回查询','← Volver a la búsqueda');
-      el('reportBack').href=data?.name?providerUrl(id,lang,data.pfas?'pfas':data.lithium?'lithium':data.lcr?'lcr':data.arsenic?'arsenic':'nitrate'):'/?lang='+lang;
+      el('reportBack').href=data?.name?providerUrl(id,lang,resultView(data,requestedMode)):'/?lang='+lang;
       el('reportPrint').textContent=x(lang,'Print / save PDF','打印／保存PDF','Imprimir / guardar PDF');
       document.title=x(lang,'Clinic report','就诊报告','Informe para consulta')+' | PFAS Estimator';
     };
@@ -139,7 +148,7 @@
       updateLabels();
       if(!id){el('clinicReport').innerHTML=intro(lang);el('clinicReport').hidden=false;el('reportStatus').textContent='';el('reportPrint').hidden=true;return;}
       if(data?.name){
-        el('clinicReport').innerHTML=render(data,lang);el('clinicReport').hidden=false;el('reportPrint').disabled=false;
+        el('clinicReport').innerHTML=render(data,lang,new Date(),requestedMode);el('clinicReport').hidden=false;el('reportPrint').disabled=false;
         document.title=data.name+' — '+x(lang,'water-system report','供水系统报告','informe del sistema de agua');
         el('reportStatus').textContent=data.failed.some(Boolean)?x(lang,'Some records could not be verified; those sections are marked in the report.','部分记录无法核实，报告中已注明。','No se pudieron verificar algunos registros; esas secciones están indicadas en el informe.'):x(lang,'Use Print / save PDF, then select “Save as PDF” in your browser.','选择“打印／保存PDF”，然后在浏览器中选择“保存为PDF”。','Use Imprimir / guardar PDF y seleccione «Guardar como PDF» en su navegador.');
       }

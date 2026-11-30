@@ -70,7 +70,9 @@ def nearest_neighbors(coordinates: np.ndarray, k: int, chunk_size: int = 256) ->
         rows = np.arange(stop - start)
         similarity[rows, np.arange(start, stop)] = -np.inf
         candidates = np.argpartition(similarity, -k, axis=1)[:, -k:]
-        neighbors[start:stop] = candidates
+        candidate_similarity = np.take_along_axis(similarity, candidates, axis=1)
+        order = np.lexsort((candidates, -candidate_similarity), axis=1)
+        neighbors[start:stop] = np.take_along_axis(candidates, order, axis=1)
     return neighbors
 
 
